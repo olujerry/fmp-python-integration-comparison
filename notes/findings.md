@@ -139,6 +139,20 @@ Second key from a free Basic account, created for this test only (deleted afterw
 - Supersedes earlier statements: FMP using HTTP 402 for plan restrictions, fmpsdk → `FMPPlanLimitError`, fmp-data → generic `FMPAPIError` are now **Verified live**, no longer Documented/source-only. "Is `/stable/profile` free?" is now **Verified (works on a Basic key)**.
 - Total live API calls: 14 (A: 4, B: 2, C: 2, Ultimate plan test: 2, free-tier test: 4).
 
+### Revision checks — 2026-12-09 (reviewer checklist)
+
+- `requests.Response.raise_for_status()` raises `HTTPError(http_error_msg, response=self)` (`requests/models.py:1167`). The message is built from status, reason and URL; FMP's body is **not** in the message but stays reachable on `e.response` (`e.response.text`). **Verified** (source)
+- fmpsdk release history (PyPI JSON): 20250102.0 on 2025-01-02, then 20260824.0 on 2026-08-24, a gap of ~19.7 months. **Verified**
+- fmpsdk 20260824.0: 238 unique public endpoint method names across 29 groups (some names appear in several groups, e.g. `quote`; 237 also mirrored at top level). Recounted on the installed version. **Verified**. 238 methods is not evidence of complete Stable coverage; no public method takes an arbitrary path. **Verified** (inspection)
+- fmpsdk retries: 429, any 5xx, and connection errors/timeouts; exponential backoff `2**attempt` s + up to 1 s jitter; `Client(max_retries=3)` configurable; 400/401/402/404 never retried. **Verified** (source `client.py`)
+- fmp-data retries: tenacity, `stop_after_attempt(max_retries)` (default 3 attempts, `FMP_MAX_RETRIES`), on timeouts/network errors, 429 (`RateLimitError`, honours `retry_after`) and 5xx; wait exponential 4–10 s. **Verified** (source `base.py`)
+- fmp-data 250/day: `RateLimitConfig.daily_limit=250` default (`FMP_DAILY_LIMIT`), an in-memory counter per client instance. It is not linked to the FMP account's plan. When reached, `_handle_rate_limit` sleeps until the next midnight, raising `RateLimitError` only after `max_rate_limit_retries`. **Verified** (source), not exercised live.
+- fmp-data `client.request(endpoint)`: takes an `Endpoint` you declare, including a `response_model`; the response is validated into that model. So a custom endpoint means writing a model too. **Verified** (source), not tested live.
+- fmp-data README still claims "100% coverage of FMP stable endpoints" in the 2.9.0 metadata. **Documented**
+- Direct dependencies from `importlib.metadata.requires`: fmpsdk → `requests`; fmp-data → `httpx`, `pydantic`, `tenacity` (others are optional extras). **Verified**
+- **fmp-data logging fix, tested live** (invalid-key calls only, no quota; reproducible in `notebooks/06_fmp_data_logging.ipynb`, each case in a fresh process; cached `outputs/f_fmp_data_logging_*.json`): default config → 3 ERROR lines with 3 tracebacks + INFO lines on stderr; `ClientConfig(api_key=..., logging=LoggingConfig(level="CRITICAL", handlers={}))` → nothing on stderr, `AuthenticationError` (401) still raised. **Verified**. Trade-off: CRITICAL also hides the package's rate-limit warnings.
+- Total live API calls: 18 (14 earlier + 4 invalid-key logging tests: 2 ad hoc, 2 in notebook 06).
+
 ## Technical summary
 
 - **Which approaches worked:** All three retrieved the AAPL profile from `/stable/profile` with identical underlying data (36 fields, same values). Direct `requests` and fmpsdk return FMP's JSON unchanged (`list[dict]`); fmp-data returns a validated Pydantic object. No package bugs or compatibility failures found for the shared task.
@@ -152,7 +166,7 @@ Second key from a free Basic account, created for this test only (deleted afterw
 - **Documented only:** fmpsdk's per-tier verification; FMP pricing tiers and limits (pricing page, 2026-12-09); fmp-data's "100% stable coverage", caching, async, LangChain and MCP features.
 - **Unresolved uncertainties:**
   - The main key's plan (inferred Ultimate; free-tier behaviour now tested with a separate Basic key).
-  - fmp-data's behaviour when the 250/day cap is reached; whether its logging noise is silenced by `LoggingConfig` (setting the logger level yourself does not work — Verified).
+  - fmp-data's behaviour when the 250/day cap is reached (source says it sleeps until midnight; not exercised). Logging noise: `LoggingConfig(level='CRITICAL', handlers={})` silences it — now Verified (notebook 06).
   - Endpoint coverage beyond profile and income-statement-ttm for either package.
   - The pre-rewrite fmpsdk function names (`fmpsdk.company_profile(apikey=…, symbol=…)`) are recalled, not re-tested.
 - **API usage:** 14 live calls in total (10 on the main key, 4 on a free Basic key); every response cached in `outputs/`; real key absent from all notebooks, outputs and notes (checked by script after each notebook).

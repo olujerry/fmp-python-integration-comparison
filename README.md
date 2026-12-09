@@ -16,6 +16,7 @@ plus an invalid-key case and a plan-restricted request, so you can see what each
 - fmpsdk sends the key as a header; `requests` (as usually written) and fmp-data send it in the URL. A plain `raise_for_status()` puts the key in the exception message; neither package does.
 - An invalid key gives HTTP 401 on all three. A plan-restricted endpoint gives HTTP 402 with a plain-text body: `requests` raises `HTTPError`, fmpsdk `FMPPlanLimitError`, fmp-data a generic `FMPAPIError`.
 - The profile request works on FMP's free Basic plan.
+- fmp-data logs three ERROR tracebacks on a caught 401; `ClientConfig(logging=LoggingConfig(level="CRITICAL", handlers={}))` silences them.
 
 Full evidence, with every claim labelled Verified, Documented or Unverified: [`notes/findings.md`](notes/findings.md). Summary table: [`notes/comparison-table.md`](notes/comparison-table.md).
 
@@ -46,6 +47,7 @@ On macOS/Linux, use `python3.12 -m venv .venv` and `source .venv/bin/activate`.
 | [`03_fmp_data`](notebooks/03_fmp_data.ipynb) | fmp-data: source mapping, model fields, missing and invalid key | 2 |
 | [`04_plan_restriction`](notebooks/04_plan_restriction.ipynb) | An Ultimate-only endpoint on the main key (it returned data) | 2 |
 | [`05_free_tier`](notebooks/05_free_tier.ipynb) | Profile on a free Basic key; real HTTP 402 through all three approaches. Needs `FMP_API_KEY_FREE` | 4 |
+| [`06_fmp_data_logging`](notebooks/06_fmp_data_logging.ipynb) | Whether fmp-data's `LoggingConfig` silences its error tracebacks (uses a fake key, no quota) | 2 |
 
 Each notebook caches its responses in `outputs/` and reuses them on later runs, so re-running makes no further calls. The committed notebooks include the outputs from our run; the cached JSON files are not committed, because redistributing raw FMP data requires a licence from FMP.
 
