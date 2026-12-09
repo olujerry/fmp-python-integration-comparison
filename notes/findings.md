@@ -153,6 +153,15 @@ Second key from a free Basic account, created for this test only (deleted afterw
 - **fmp-data logging fix, tested live** (invalid-key calls only, no quota; reproducible in `notebooks/06_fmp_data_logging.ipynb`, each case in a fresh process; cached `outputs/f_fmp_data_logging_*.json`): default config → 3 ERROR lines with 3 tracebacks + INFO lines on stderr; `ClientConfig(api_key=..., logging=LoggingConfig(level="CRITICAL", handlers={}))` → nothing on stderr, `AuthenticationError` (401) still raised. **Verified**. Trade-off: CRITICAL also hides the package's rate-limit warnings.
 - Total live API calls: 18 (14 earlier + 4 invalid-key logging tests: 2 ad hoc, 2 in notebook 06).
 
+### Second review — 2026-12-09
+
+- Retry counting differs. fmpsdk: `attempt` starts at 0 and retries while `attempt < max_retries`, so `max_retries=3` means 3 retries, up to 4 requests (`client.py` ~L233–258). fmp-data: `stop_after_attempt(max_retries)`, so 3 attempts in total. **Verified** (source)
+- fmp-data daily counter resets when `datetime.now().date()` changes, i.e. at the machine's local midnight (naive local time, not UTC, not rolling). When exhausted, `get_wait_time()` returns the seconds until the next local midnight and the client sleeps (`rate_limit.py`, `base.py`). **Verified** (source), not exercised live.
+- FMP's own limits: the FAQ describes usage and bandwidth limits as rolling 30-day windows that update daily (https://site.financialmodelingprep.com/faqs, read 2026-12-09). The pages checked don't state the Basic plan's daily reset time, so the article doesn't give one. **Documented** (FAQ); daily reset time **Unverified**.
+- fmp-data release history (PyPI JSON): 2.5.0 (2026-08-07), 2.6.0 (08-10), 2.7.0 (08-19), 2.7.1 (08-20), 2.8.0 (09-13), 2.9.0 (11-21): six releases Aug–Nov 2026. **Verified**
+- fmpsdk's 238 methods kept (counted on the installed version above); PyPI's "approximately 240" is a rounded description. **Verified**
+- Article checked against `outputs/` (401 messages, 402 exception types, profile fields): consistent. Draft at 1,797 words excluding code.
+
 ## Technical summary
 
 - **Which approaches worked:** All three retrieved the AAPL profile from `/stable/profile` with identical underlying data (36 fields, same values). Direct `requests` and fmpsdk return FMP's JSON unchanged (`list[dict]`); fmp-data returns a validated Pydantic object. No package bugs or compatibility failures found for the shared task.
@@ -166,7 +175,7 @@ Second key from a free Basic account, created for this test only (deleted afterw
 - **Documented only:** fmpsdk's per-tier verification; FMP pricing tiers and limits (pricing page, 2026-12-09); fmp-data's "100% stable coverage", caching, async, LangChain and MCP features.
 - **Unresolved uncertainties:**
   - The main key's plan (inferred Ultimate; free-tier behaviour now tested with a separate Basic key).
-  - fmp-data's behaviour when the 250/day cap is reached (source says it sleeps until midnight; not exercised). Logging noise: `LoggingConfig(level='CRITICAL', handlers={})` silences it — now Verified (notebook 06).
+  - fmp-data's behaviour when the 250/day cap is reached (source: sleeps until local midnight; not exercised). Logging noise: `LoggingConfig(level='CRITICAL', handlers={})` silences it — now Verified (notebook 06).
   - Endpoint coverage beyond profile and income-statement-ttm for either package.
   - The pre-rewrite fmpsdk function names (`fmpsdk.company_profile(apikey=…, symbol=…)`) are recalled, not re-tested.
 - **API usage:** 14 live calls in total (10 on the main key, 4 on a free Basic key); every response cached in `outputs/`; real key absent from all notebooks, outputs and notes (checked by script after each notebook).
