@@ -1,0 +1,11 @@
+# Secrets
+.env
+
+# Python / Jupyter
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Cached FMP API responses: raw FMP data isn't redistributed (FMP's terms require
+# a licensing agreement for redistribution). Notebooks re-create these on first run.
+outputs/*.json
